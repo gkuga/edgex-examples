@@ -1,0 +1,32 @@
+[
+  {
+    "apiVersion": "v3",
+    "device": {
+      "name": "Serial-Sensor-01",
+      "adminState": "UNLOCKED",
+      "operatingState": "UP",
+      "description": "Serial temperature/humidity sensor on /dev/ttyUSB0",
+      "labels": ["serial", "sensor"],
+      "serviceName": "device-serial",
+      "profileName": "Serial-TempHumidity-Profile",
+      "protocols": {
+        "Serial": {
+          "Path": "/dev/ttyUSB0",
+          "BaudRate": "9600"
+        }
+      },
+      "autoEvents": [
+        {
+          "resource": "Temperature",
+          "frequency": "30s",
+          "onChange": false
+        },
+        {
+          "resource": "Humidity",
+          "frequency": "60s",
+          "onChange": false
+        }
+      ]
+    }
+  }
+]

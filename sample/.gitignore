@@ -1,0 +1,6 @@
+.claude/settings.local.json
+
+# Build artifacts
+bin/
+nue
+device-serial/device-serial

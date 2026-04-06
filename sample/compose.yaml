@@ -1,0 +1,250 @@
+name: nue
+services:
+  database:
+    image: postgres:18.1-alpine3.22
+    container_name: edgex-postgres
+    hostname: edgex-postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: edgex_db
+      POSTGRES_PASSWORD: postgres
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /run
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  mqtt-broker:
+    image: eclipse-mosquitto:2.0.22
+    container_name: edgex-mqtt-broker
+    hostname: edgex-mqtt-broker
+    command:
+      - /usr/sbin/mosquitto
+      - -c
+      - /mosquitto-no-auth.conf
+    ports:
+      - "127.0.0.1:1883:1883"
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+
+  core-keeper:
+    image: edgexfoundry/core-keeper:4.0.1
+    container_name: edgex-core-keeper
+    hostname: edgex-core-keeper
+    ports:
+      - "127.0.0.1:59890:59890"
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-core-keeper
+      DATABASE_HOST: edgex-postgres
+      MESSAGEBUS_HOST: edgex-mqtt-broker
+      MESSAGEBUS_PORT: "1883"
+      MESSAGEBUS_PROTOCOL: tcp
+      MESSAGEBUS_TYPE: mqtt
+      MESSAGEBUS_AUTHMODE: none
+      MESSAGEBUS_SECRETNAME: ""
+    depends_on:
+      database:
+        condition: service_healthy
+      mqtt-broker:
+        condition: service_started
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    user: "2002:2001"
+
+  core-common-config-bootstrapper:
+    image: edgexfoundry/core-common-config-bootstrapper:4.0.1
+    container_name: edgex-core-common-config-bootstrapper
+    hostname: edgex-core-common-config-bootstrapper
+    command:
+      - /core-common-config-bootstrapper
+      - --registry
+      - -cp=keeper.http://edgex-core-keeper:59890
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      ALL_SERVICES_REGISTRY_HOST: edgex-core-keeper
+      ALL_SERVICES_DATABASE_HOST: edgex-postgres
+      ALL_SERVICES_MESSAGEBUS_HOST: edgex-mqtt-broker
+      DEVICE_SERVICES_CLIENTS_CORE_METADATA_HOST: edgex-core-metadata
+    depends_on:
+      core-keeper:
+        condition: service_started
+    networks:
+      - edgex-network
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    user: "2002:2001"
+
+  core-metadata:
+    image: edgexfoundry/core-metadata:4.0.1
+    container_name: edgex-core-metadata
+    hostname: edgex-core-metadata
+    command:
+      - --registry
+      - -cp=keeper.http://edgex-core-keeper:59890
+    ports:
+      - "127.0.0.1:59881:59881"
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-core-metadata
+    depends_on:
+      core-keeper:
+        condition: service_started
+      database:
+        condition: service_healthy
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    user: "2002:2001"
+
+  core-data:
+    image: edgexfoundry/core-data:4.0.1
+    container_name: edgex-core-data
+    hostname: edgex-core-data
+    command:
+      - --registry
+      - -cp=keeper.http://edgex-core-keeper:59890
+    ports:
+      - "127.0.0.1:59880:59880"
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-core-data
+    depends_on:
+      core-common-config-bootstrapper:
+        condition: service_started
+      core-keeper:
+        condition: service_started
+      database:
+        condition: service_healthy
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    user: "2002:2001"
+
+  core-command:
+    image: edgexfoundry/core-command:4.0.1
+    container_name: edgex-core-command
+    hostname: edgex-core-command
+    command:
+      - --registry
+      - -cp=keeper.http://edgex-core-keeper:59890
+    ports:
+      - "127.0.0.1:59882:59882"
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-core-command
+      EXTERNALMQTT_URL: tcp://edgex-mqtt-broker:1883
+    depends_on:
+      core-common-config-bootstrapper:
+        condition: service_started
+      core-keeper:
+        condition: service_started
+      core-metadata:
+        condition: service_started
+      database:
+        condition: service_healthy
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    user: "2002:2001"
+
+  # Use device-virtual for local development/testing.
+  # Replace with device-bacnet when deploying to an edge device with real BACnet devices.
+  device-virtual:
+    image: edgexfoundry/device-virtual:4.0.1
+    container_name: edgex-device-virtual
+    hostname: edgex-device-virtual
+    command:
+      - -cp=keeper.http://edgex-core-keeper:59890
+      - --registry
+    ports:
+      - "127.0.0.1:59900:59900"
+    environment:
+      EDGEX_SECURITY_SECRET_STORE: "false"
+      SERVICE_HOST: edgex-device-virtual
+    depends_on:
+      core-common-config-bootstrapper:
+        condition: service_started
+      core-data:
+        condition: service_started
+      core-keeper:
+        condition: service_started
+      core-metadata:
+        condition: service_started
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    user: "2002:2001"
+
+  # Uncomment below for real BACnet/IP deployment on an amd64 edge device:
+  # device-bacnet:
+  #   image: edgexfoundry/device-bacnet:4.0.0
+  #   container_name: edgex-device-bacnet
+  #   hostname: edgex-device-bacnet
+  #   command:
+  #     - --registry
+  #     - -cp=keeper.http://edgex-core-keeper:59890
+  #   ports:
+  #     - "127.0.0.1:59980:59980"
+  #     - "47808:47808/udp"
+  #   environment:
+  #     EDGEX_SECURITY_SECRET_STORE: "false"
+  #     SERVICE_HOST: edgex-device-bacnet
+  #   depends_on:
+  #     core-common-config-bootstrapper:
+  #       condition: service_started
+  #     core-data:
+  #       condition: service_started
+  #     core-keeper:
+  #       condition: service_started
+  #     core-metadata:
+  #       condition: service_started
+  #   volumes:
+  #     - ./config/device-bacnet/profiles:/custom-config/profiles:ro
+  #     - ./config/device-bacnet/devices.json:/custom-config/devices.json:ro
+  #   networks:
+  #     - edgex-network
+  #   restart: always
+  #   security_opt:
+  #     - no-new-privileges:true
+
+networks:
+  edgex-network:
+    name: edgex_edgex-network
+    driver: bridge
+
+volumes:
+  db-data:
+    name: edgex_db-data

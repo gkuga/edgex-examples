@@ -1,0 +1,27 @@
+# Development overlay: simulates HVAC data directly into EdgeX Core Data.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+name: nue
+services:
+  # Simulates HVAC sensor data by POSTing readings to Core Data REST API.
+  # Replaces device-bacnet for development/testing.
+  edgex-sim:
+    build: ./simulator/edgex-sim
+    container_name: edgex-sim
+    hostname: edgex-sim
+    environment:
+      CORE_DATA_URL: http://edgex-core-data:59880
+      CORE_METADATA_URL: http://edgex-core-metadata:59881
+      DEVICE_NAME: HVAC-AirCon-01
+      INTERVAL_SEC: "10"
+    depends_on:
+      core-data:
+        condition: service_started
+      core-metadata:
+        condition: service_started
+    networks:
+      - edgex-network
+    restart: always
+
+  # Disable device-virtual in dev mode
+  device-virtual:
+    profiles: ["disabled"]

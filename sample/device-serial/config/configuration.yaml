@@ -1,0 +1,22 @@
+Device:
+  DataTransform: true
+  Discovery:
+    Enabled: false
+    Interval: "0s"
+
+Service:
+  Host: "localhost"
+  Port: 59990
+  StartupMsg: "device-serial started"
+  MaxResultCount: 256
+
+MessageBus:
+  Protocol: "tcp"
+  Host: "edgex-mqtt-broker"
+  Port: 1883
+  Type: "mqtt"
+
+Clients:
+  core-metadata:
+    Host: "edgex-core-metadata"
+    Port: 59881

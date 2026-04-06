@@ -1,0 +1,48 @@
+[
+  {
+    "apiVersion": "v3",
+    "device": {
+      "name": "HVAC-AirCon-01",
+      "adminState": "UNLOCKED",
+      "operatingState": "UP",
+      "description": "Simulated HVAC Air Conditioning Unit",
+      "labels": ["HVAC", "BACnet", "simulator"],
+      "serviceName": "device-bacnet",
+      "profileName": "HVAC-BACnet-Profile",
+      "protocols": {
+        "BACnet-IP": {
+          "DeviceInstance": "1234",
+          "Host": "edgex-bacnet-sim",
+          "Port": "47808"
+        }
+      },
+      "autoEvents": [
+        {
+          "resource": "RoomTemperature",
+          "frequency": "30s",
+          "onChange": false
+        },
+        {
+          "resource": "Humidity",
+          "frequency": "60s",
+          "onChange": false
+        },
+        {
+          "resource": "OperatingMode",
+          "frequency": "60s",
+          "onChange": true
+        },
+        {
+          "resource": "UnitOnOff",
+          "frequency": "60s",
+          "onChange": true
+        },
+        {
+          "resource": "FanSpeed",
+          "frequency": "60s",
+          "onChange": true
+        }
+      ]
+    }
+  }
+]
